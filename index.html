@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Equation Sandbox</title>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --sidebar-bg: #1e293b;
+            --sidebar-text: #f1f5f9;
+            --pos-color: #10b981; /* Emerald */
+            --neg-color: #ef4444; /* Red */
+            --stroke-color: #334155;
+            --highlight: #facc15; /* Yellow */
+            --modal-bg: rgba(15, 23, 42, 0.85);
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: 4px 0 10px rgba(0,0,0,0.1);
+            z-index: 100;
+            overflow-y: auto;
+        }
+
+        .tool-section { display: flex; flex-direction: column; gap: 8px; }
+        .tool-title {
+            font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px;
+            color: #94a3b8; border-bottom: 1px solid #334155; padding-bottom: 5px;
+            margin-top: 5px;
+        }
+
+        .tool-btn {
+            background: #334155; color: white; border: none; padding: 10px;
+            border-radius: 6px; cursor: pointer; font-weight: bold;
+            transition: background 0.2s, transform 0.1s, opacity 0.2s; 
+            text-align: center; font-size: 0.9rem;
+        }
+        .tool-btn:hover:not(:disabled) { background: #475569; }
+        .tool-btn:active:not(:disabled) { transform: translateY(2px); }
+        .tool-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+        .div-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .bank-row {
+            display: flex; justify-content: space-around; background: #334155;
+            padding: 10px; border-radius: 8px;
+        }
+
+        .new-prob-btn {
+            background: #0f172a; border: 1px solid #475569;
+            color: #38bdf8;
+        }
+        .new-prob-btn:hover { background: #1e293b; }
+
+        /* CUSTOM INPUT STYLES */
+        .custom-input-group { display: flex; gap: 5px; }
+        .custom-input {
+            flex-grow: 1; padding: 8px; border-radius: 4px; border: 1px solid #475569;
+            background: #0f172a; color: white; font-family: monospace; font-size: 0.9rem;
+        }
+        .custom-load-btn {
+            background: #3b82f6; width: 60px; padding: 0;
+        }
+        .custom-load-btn:hover { background: #2563eb; }
+
+        /* --- MAIN CONTENT --- */
+        .main-content {
+            display: flex; flex-direction: column; align-items: center;
+            padding: 20px; position: relative; height: 100vh;
+        }
+
+        header { text-align: center; margin-bottom: 10px; flex-shrink: 0; width: 100%; position: relative;}
+        
+        .score-counter {
+            position: absolute; top: 0; right: 0;
+            background: #e2e8f0; color: #334155;
+            padding: 5px 15px; border-radius: 20px;
+            font-weight: bold; font-size: 0.9rem;
+        }
+
+        .level-selector { display: flex; gap: 10px; justify-content: center; margin-top: 5px; }
+        .level-btn {
+            padding: 5px 14px; border: 1px solid #ccc; background: white;
+            border-radius: 20px; cursor: pointer; font-size: 0.85rem;
+        }
+        .level-btn.active { background: #333; color: white; border-color: #333; }
+
+        /* EQUATION AREA */
+        .equation-area {
+            position: relative; width: 100%; display: flex; justify-content: center;
+            height: 70px; flex-shrink: 0; margin-bottom: 10px;
+        }
+
+        .equation-box {
+            background: white; padding: 10px 40px; border-radius: 12px;
+            font-size: 1.8rem; font-family: 'Courier New', monospace; font-weight: bold;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            min-width: 250px; text-align: center; border: 1px solid #e2e8f0;
+            color: #1e293b; z-index: 10; display:flex; align-items:center;
+        }
+
+        .solution-panel {
+            position: absolute; top: 65px; left: 50%; transform: translateX(-50%);
+            background: #dcfce7; border: 2px solid #10b981; color: #065f46;
+            padding: 8px 20px; border-radius: 8px;
+            display: flex; gap: 15px; align-items: center;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.3s, transform 0.3s;
+            z-index: 150; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .solution-panel.visible { 
+            opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0);
+        }
+        .solution-panel.swap-hint {
+            background: #fffbeb; border-color: #f59e0b; color: #92400e;
+        }
+        .solution-panel.no-sol {
+            background: #fee2e2; border-color: #ef4444; color: #b91c1c;
+        }
+        .solution-panel.inf-sol {
+            background: #e0f2fe; border-color: #3b82f6; color: #1d4ed8;
+        }
+        
+        .next-btn {
+            background: #10b981; color: white; border: none; padding: 6px 16px;
+            border-radius: 6px; font-size: 0.9rem; cursor: pointer; font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .next-btn:hover { background: #059669; }
+
+        /* --- SCALES --- */
+        .game-area {
+            position: relative; width: 600px; flex-grow: 1;
+            display: flex; justify-content: center; align-items: center; 
+            padding-bottom: 100px;
+        }
+
+        .scale-structure { position: relative; width: 100%; height: 350px; }
+
+        .scale-base {
+            position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+            width: 120px; height: 140px;
+            background: #cbd5e1;
+            border: 4px solid var(--stroke-color);
+            border-bottom: 0; border-radius: 80px 80px 0 0;
+            z-index: 20; 
+        }
+
+        .pointer {
+            position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+            width: 0; height: 0; 
+            border-left: 10px solid transparent; border-right: 10px solid transparent;
+            border-bottom: 35px solid var(--neg-color);
+            z-index: 21;
+        }
+        .pointer::after {
+            content: ''; position: absolute; top: 18px; left: -3px;
+            width: 6px; height: 6px; background: white; border-radius: 50%; opacity: 0.5;
+        }
+
+        .beam-group {
+            position: absolute; bottom: 120px; left: 50%; width: 0; height: 0;
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 10; 
+            transform-origin: 50% 0%; /* Rotate around center top (fulcrum) */
+        }
+        
+        .beam {
+            position: absolute; top: -6px; left: -110px; width: 220px; 
+            height: 8px; background: var(--stroke-color); border-radius: 4px;
+        }
+
+        .pan-stem {
+            position: absolute; top: 0; width: 6px; height: 50px;
+            background: var(--stroke-color); left: -3px;
+        }
+        .pan-plate {
+            position: absolute; top: 50px; width: 170px; height: 6px;
+            background: var(--stroke-color); border-radius: 4px;
+        }
+        
+        .hanger-left { 
+            position: absolute; left: -110px; 
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .hanger-left .pan-plate { right: -3px; } 
+
+        .hanger-right { 
+            position: absolute; left: 110px; 
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .hanger-right .pan-plate { left: -3px; } 
+
+        .items-container {
+            display: flex; flex-wrap: wrap-reverse;
+            align-content: flex-start; justify-content: center;
+            width: 170px; position: absolute; bottom: -50px;
+            gap: 4px; padding-bottom: 8px;
+        }
+        .left-items { right: 0; padding-right: 8px; } 
+        .right-items { left: 0; padding-left: 8px; }
+
+        .item {
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            font-weight: bold; color: white;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+            position: relative;
+        }
+        .item:hover { transform: scale(1.15); z-index: 50; }
+        .item.selected { box-shadow: 0 0 0 4px var(--highlight); z-index: 60; transform: scale(1.1); }
+
+        .item-x {
+            width: 40px; height: 44px;
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            font-size: 1rem;
+        }
+        .item-1 { width: 34px; height: 34px; border-radius: 4px; font-size: 0.9rem; }
+
+        .pos { background-color: var(--pos-color); }
+        .neg { background-color: var(--neg-color); }
+        .bank-item { width: 40px; height: 40px; font-size: 0.8rem; }
+        .bank-item-x { clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); }
+
+        .toast {
+            position: fixed; top: 20px; right: 20px;
+            background: #fff; padding: 12px 24px;
+            border-radius: 8px; font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 200;
+        }
+        .toast.show { opacity: 1; }
+        .toast.error { color: #d32f2f; border-left: 6px solid #ef4444; }
+        .toast.success { color: #10b981; border-left: 6px solid #10b981; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .shaking { animation: shake 0.3s ease-in-out; }
+
+        /* --- MODAL & CERTIFICATE --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--modal-bg); z-index: 500;
+            display: none; align-items: center; justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+        .modal-overlay.active { display: flex; }
+
+        .modal-box {
+            background: white; padding: 30px; border-radius: 12px;
+            width: 400px; text-align: center;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        .modal-title { font-size: 1.5rem; color: #0f172a; margin-bottom: 10px; }
+        .modal-text { color: #64748b; margin-bottom: 20px; line-height: 1.5; }
+        .modal-input {
+            width: 80%; padding: 10px; font-size: 1rem;
+            border: 2px solid #cbd5e1; border-radius: 6px; margin-bottom: 20px;
+        }
+        .modal-btns { display: flex; gap: 10px; justify-content: center; }
+        
+        /* CERTIFICATE VIEW */
+        .certificate-view {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #fff; z-index: 600; flex-direction: column;
+            align-items: center; justify-content: flex-start;
+            overflow-y: auto;
+        }
+        .certificate-view.active { display: flex; }
+
+        .cert-paper {
+            width: 210mm; 
+            padding: 20mm; box-sizing: border-box;
+            border: 1px solid #ddd; background: white;
+            position: relative; margin-top: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .cert-border {
+            width: 100%; height: 100%;
+            border: 5px double #1e293b;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 40px; box-sizing: border-box; text-align: center;
+        }
+        .cert-header { font-family: 'Georgia', serif; font-size: 2.5rem; color: #1e293b; margin-bottom: 40px; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; border-bottom: 2px solid #1e293b; padding-bottom: 10px;}
+        .cert-body { font-family: 'Georgia', serif; font-size: 1.2rem; color: #334155; line-height: 1.8; margin-bottom: 50px; }
+        .cert-name { font-size: 2.2rem; font-weight: bold; color: #0f172a; display: block; margin: 20px 0; font-style: italic; border-bottom: 1px solid #cbd5e1; padding-bottom: 5px;}
+        .cert-footer { font-size: 0.9rem; color: #94a3b8; margin-top: auto; width: 100%; display: flex; justify-content: space-between; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+
+        .cert-actions {
+            margin-top: 20px; padding-bottom: 20px; display: flex; gap: 20px;
+        }
+
+        /* PRINT STYLES */
+        @media print {
+            body * { visibility: hidden; }
+            .certificate-view, .certificate-view * { visibility: visible; }
+            .certificate-view {
+                position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+                background: white; display: block;
+                padding: 20mm 20mm 0 20mm; 
+                box-sizing: border-box;
+            }
+            .cert-paper {
+                box-shadow: none; margin: 0; 
+                width: 100%; 
+                height: auto; 
+                border: 1px solid #ccc;
+            }
+            .cert-border { border: 5px double #1e293b; }
+            .cert-actions { display: none !important; }
+            @page { size: A4; margin: 0; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="modal-overlay" id="congratsModal">
+        <div class="modal-box">
+            <h2 class="modal-title">🎉 Congratulations!</h2>
+            <p class="modal-text">Well done! You have solved 10 equations in the Equation Sandbox.</p>
+            <input type="text" id="playerName" class="modal-input" placeholder="Enter your name">
+            <div class="modal-btns">
+                <button class="tool-btn" style="background: #ef4444;" onclick="game.closeModal()">Back to Sandbox</button>
+                <button class="tool-btn" style="background: #3b82f6;" onclick="game.generateCertificate()">Claim Certificate</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="certificate-view" id="certView">
+        <div class="cert-paper">
+            <div class="cert-border">
+                <div class="cert-header">Certificate of Achievement</div>
+                <div class="cert-body">
+                    This certifies that
+                    <span class="cert-name" id="certNameText">User Name</span>
+                    has successfully solved 10 equations in the Equation Sandbox.
+                    <br><br>
+                    Final Equation Solved at: <strong id="certLevelText">Level X</strong>
+                </div>
+                <div class="cert-footer">
+                    <span>Equation Sandbox</span>
+                    <span id="certDate">Date</span>
+                </div>
+            </div>
+        </div>
+        <div class="cert-actions">
+            <button class="tool-btn" style="background: #ef4444;" onclick="game.returnToGame()">Back to Sandbox</button>
+            <button class="tool-btn" style="background: #10b981;" onclick="window.print()">Print / Save PDF</button>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <h2 style="margin:0; font-size:1.4rem;">Toolbox</h2>
+        
+        <button class="tool-btn new-prob-btn" onclick="game.newProblem()">New Problem</button>
+
+        <div class="div-grid">
+            <button class="tool-btn" id="btnUndo" onclick="game.undo()" disabled>↶ Undo</button>
+            <button class="tool-btn" id="btnRedo" onclick="game.redo()" disabled>↷ Redo</button>
+        </div>
+
+        <div class="tool-section">
+            <div class="tool-title">Custom Equation</div>
+            <div class="custom-input-group">
+                <input type="text" id="customInp" class="custom-input" placeholder="e.g. 2x - 1 = x + 3">
+                <button class="tool-btn custom-load-btn" onclick="game.loadCustom()">Load</button>
+            </div>
+        </div>
+
+        <div class="tool-section">
+            <div class="tool-title">Actions</div>
+            <button class="tool-btn" onclick="game.swapSides()">Swap Sides (L ↔ R)</button>
+        </div>
+
+        <div class="tool-section">
+            <div class="tool-title">Add to Both Sides</div>
+            <div class="bank-row">
+                <div class="item bank-item bank-item-x pos" onclick="game.addToBoth('x', 1)">x</div>
+                <div class="item bank-item bank-item-x neg" onclick="game.addToBoth('x', -1)">-x</div>
+            </div>
+            <div class="bank-row">
+                <div class="item bank-item item-1 pos" onclick="game.addToBoth('ones', 1)">1</div>
+                <div class="item bank-item item-1 neg" onclick="game.addToBoth('ones', -1)">-1</div>
+            </div>
+        </div>
+
+        <div class="tool-section">
+            <div class="tool-title">Divide Both Sides</div>
+            <div class="div-grid">
+                <button class="tool-btn" onclick="game.attemptDivision(2)">÷ 2</button>
+                <button class="tool-btn" onclick="game.attemptDivision(3)">÷ 3</button>
+                <button class="tool-btn" onclick="game.attemptDivision(4)">÷ 4</button>
+                <button class="tool-btn" onclick="game.attemptDivision(5)">÷ 5</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <header>
+            <div class="score-counter" id="scoreDisplay">Solved: 0 / 10</div>
+            <h1 style="margin:0; font-size:1.5rem;">Equation Sandbox</h1>
+            <div class="level-selector">
+                <button class="level-btn active" id="btnLv1" onclick="game.setLevel(1)">Level 1</button>
+                <button class="level-btn" id="btnLv2" onclick="game.setLevel(2)">Level 2 (Div)</button>
+                <button class="level-btn" id="btnLv3" onclick="game.setLevel(3)">Level 3 (Neg)</button>
+                <button class="level-btn" id="btnLv4" onclick="game.setLevel(4)">Level 4 (Special)</button>
+            </div>
+            <div id="instructionText" style="color: #64748b; margin-top: 5px; font-size: 0.9rem;"></div>
+        </header>
+
+        <div class="toast" id="toastMsg"></div>
+        
+        <div class="equation-area">
+            <div class="equation-box" id="eqDisplay"></div>
+            
+            <div class="solution-panel" id="solutionPanel">
+                <div style="display:flex; flex-direction:column; align-items:flex-start;">
+                    <span id="solTitle" style="font-weight:bold; font-size:1.1rem;">SOLVED!</span>
+                    <span id="finalAns" style="font-size:0.9rem;">x = 5</span>
+                </div>
+                <button class="next-btn" id="btnNext" onclick="game.newProblem()">Next Problem &rarr;</button>
+            </div>
+        </div>
+
+        <div class="game-area">
+            <div class="scale-structure">
+                <div class="scale-base">
+                    <div class="pointer"></div>
+                </div>
+                
+                <div class="beam-group" id="beamGroup">
+                    <div class="beam"></div>
+                    <div class="hanger-left" id="hangerLeft">
+                        <div class="pan-stem"></div>
+                        <div class="pan-plate"></div>
+                        <div class="items-container left-items" id="leftContainer"></div>
+                    </div>
+                    <div class="hanger-right" id="hangerRight">
+                        <div class="pan-stem"></div>
+                        <div class="pan-plate"></div>
+                        <div class="items-container right-items" id="rightContainer"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+class AlgebraGame {
+    constructor() {
+        this.level = 1;
+        this.xValue = 3;
+        this.selected = null; 
+        this.isCustomMode = false;
+        
+        // Scoring
+        this.solvedCount = 0;
+        this.hasScored = false; // Prevents double counting on same problem
+
+        // History Management
+        this.history = [];
+        this.historyIndex = -1;
+
+        this.state = {
+            left: { x: [], ones: [] },
+            right: { x: [], ones: [] }
+        };
+
+        this.containers = {
+            left: document.getElementById('leftContainer'),
+            right: document.getElementById('rightContainer')
+        };
+        this.beamGroup = document.getElementById('beamGroup');
+        this.hangerLeft = document.getElementById('hangerLeft');
+        this.hangerRight = document.getElementById('hangerRight');
+        
+        this.eqDisplay = document.getElementById('eqDisplay');
+        this.toastEl = document.getElementById('toastMsg');
+        this.solutionPanel = document.getElementById('solutionPanel');
+        this.solTitle = document.getElementById('solTitle');
+        this.finalAnsEl = document.getElementById('finalAns');
+        this.btnNext = document.getElementById('btnNext');
+        this.btnUndo = document.getElementById('btnUndo');
+        this.btnRedo = document.getElementById('btnRedo');
+        this.customInp = document.getElementById('customInp');
+        this.scoreDisplay = document.getElementById('scoreDisplay');
+        
+        // Modals
+        this.modal = document.getElementById('congratsModal');
+        this.certView = document.getElementById('certView');
+        this.playerNameInput = document.getElementById('playerName');
+
+        this.newProblem();
+    }
+
+    setLevel(n) {
+        this.level = n;
+        this.isCustomMode = false;
+        document.querySelectorAll('.level-btn').forEach((b, i) => b.classList.toggle('active', i+1 === n));
+        this.newProblem();
+    }
+
+    // --- SCORING & CERTIFICATE LOGIC ---
+
+    incrementScore() {
+        if(this.hasScored) return;
+        
+        this.hasScored = true;
+        this.solvedCount++;
+        this.scoreDisplay.textContent = `Solved: ${this.solvedCount} / 10`;
+        
+        if (this.solvedCount >= 10) {
+            setTimeout(() => {
+                this.showCongrats();
+            }, 1000); // 1 second delay for the modal only
+        }
+    }
+
+    showCongrats() {
+        this.modal.classList.add('active');
+    }
+
+    closeModal() {
+        this.modal.classList.remove('active');
+        this.solvedCount = 0;
+        this.scoreDisplay.textContent = `Solved: 0 / 10`;
+    }
+
+    generateCertificate() {
+        const name = this.playerNameInput.value.trim();
+        if (!name) {
+            alert("Please enter your name to claim the certificate.");
+            return;
+        }
+
+        document.getElementById('certNameText').textContent = name;
+        
+        // Level text
+        let levelText = this.isCustomMode ? "Custom Mode" : "Level " + this.level;
+        document.getElementById('certLevelText').textContent = levelText;
+
+        // Date text
+        const now = new Date();
+        document.getElementById('certDate').textContent = now.toLocaleString();
+
+        this.modal.classList.remove('active');
+        this.certView.classList.add('active');
+    }
+
+    returnToGame() {
+        this.certView.classList.remove('active');
+        this.solvedCount = 0;
+        this.scoreDisplay.textContent = `Solved: 0 / 10`;
+        this.newProblem();
+    }
+
+    // --- HISTORY METHODS ---
+
+    saveState(actionDesc) {
+        const stateClone = JSON.parse(JSON.stringify(this.state));
+        
+        if (this.historyIndex < this.history.length - 1) {
+            this.history = this.history.slice(0, this.historyIndex + 1);
+        }
+        
+        this.history.push({
+            state: stateClone,
+            action: actionDesc || "Start"
+        });
+        this.historyIndex++;
+        this.updateHistoryButtons();
+    }
+
+    undo() {
+        if (this.historyIndex > 0) {
+            const actionUndone = this.history[this.historyIndex].action;
+            this.historyIndex--;
+            this.loadState(this.history[this.historyIndex].state);
+            this.updateHistoryButtons();
+            this.selected = null;
+            this.feedback("Undid: " + actionUndone, "success");
+        }
+    }
+
+    redo() {
+        if (this.historyIndex < this.history.length - 1) {
+            this.historyIndex++;
+            const item = this.history[this.historyIndex];
+            this.loadState(item.state);
+            this.updateHistoryButtons();
+            this.selected = null;
+            this.feedback("Redid: " + item.action, "success");
+        }
+    }
+
+    loadState(savedState) {
+        this.state = JSON.parse(JSON.stringify(savedState));
+        this.render();
+        this.checkSolved();
+    }
+
+    updateHistoryButtons() {
+        this.btnUndo.disabled = (this.historyIndex <= 0);
+        this.btnRedo.disabled = (this.historyIndex >= this.history.length - 1);
+    }
+
+    // --- GAME LOGIC ---
+
+    newProblem() {
+        this.hasScored = false;
+        
+        if (this.isCustomMode) {
+            this.level = 1;
+            this.isCustomMode = false;
+            document.querySelectorAll('.level-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
+        }
+
+        this.selected = null;
+        this.solutionPanel.classList.remove('visible');
+        this.solutionPanel.className = "solution-panel"; 
+        this.btnNext.style.display = 'none';
+        
+        if (this.level >= 3 && Math.random() > 0.5) {
+            this.xValue = (Math.floor(Math.random() * 4) + 1) * -1; 
+        } else {
+            this.xValue = Math.floor(Math.random() * 4) + 2; 
+        }
+        
+        let valid = false;
+        let xL, xR, oneL, oneR;
+
+        // Level 4 Logic
+        if (this.level === 4) {
+            const rand = Math.random();
+            const rInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+            const rIntNonZero = (min, max) => {
+                let val = 0;
+                while (val === 0) val = rInt(min, max);
+                return val;
+            };
+
+            if (rand < 0.35) {
+                // Identity
+                xL = rIntNonZero(-3, 3);
+                xR = xL;
+                oneL = rInt(-5, 5);
+                oneR = oneL;
+            } else if (rand < 0.7) {
+                // Contradiction
+                xL = rIntNonZero(-3, 3);
+                xR = xL;
+                oneL = rInt(-5, 5);
+                oneR = oneL + rInt(1, 4);
+                if (oneR > 6) oneR -= 6;
+            } else {
+                // Normal
+                xL = rInt(-3, 3);
+                xR = rInt(-3, 3);
+                if (xL === xR) {
+                    if (xR < 3) xR++; else xR--;
+                }
+                oneL = rInt(-4, 4);
+                let valL = (xL * this.xValue) + oneL;
+                oneR = valL - (xR * this.xValue);
+                if (Math.abs(oneR) > 8 || Math.abs(oneL) > 8) {
+                   xL = 2; xR = 0; oneL = -3; oneR = (xL * this.xValue) + oneL;
+                }
+            }
+            valid = true;
+        }
+
+        while (!valid) {
+            if (this.level === 1) {
+                this.xValue = Math.abs(this.xValue);
+                let val = Math.floor(Math.random() * 5) + 2; 
+                xL = 1; xR = 0; oneL = 0; oneR = val;
+                let clutterX = Math.floor(Math.random() * 3); 
+                xL += clutterX; xR += clutterX;
+                let clutterN = Math.floor(Math.random() * 5) + 1;
+                oneL += clutterN; oneR += clutterN;
+                if(Math.random() > 0.5) { [xL,xR]=[xR,xL]; [oneL,oneR]=[oneR,oneL]; }
+                if (oneL > 0 && oneR > 0) valid = true;
+            }
+            else if (this.level === 2) {
+                this.xValue = Math.abs(this.xValue);
+                let mult = Math.floor(Math.random() * 2) + 2; 
+                xL = mult; xR = 0;
+                oneL = Math.floor(Math.random() * 3) * mult; 
+                oneR = (xL * this.xValue) + oneL; 
+                if(Math.random() > 0.5) { [xL,xR]=[xR,xL]; [oneL,oneR]=[oneR,oneL]; }
+                valid = true;
+            }
+            else if (this.level === 3) {
+                xL = Math.floor(Math.random() * 5) - 2; 
+                xR = Math.floor(Math.random() * 5) - 2;
+                if(xL === xR) xL++; 
+                oneL = Math.floor(Math.random() * 8) - 4;
+                let valL = (xL * this.xValue) + oneL;
+                oneR = valL - (xR * this.xValue);
+                if (Math.abs(oneR) <= 8 && Math.abs(oneL) <= 8) {
+                    let netX = Math.abs(xL - xR);
+                    if (netX !== 1 || (oneL !== 0 && oneR !== 0)) valid = true;
+                }
+            }
+        }
+
+        this.fillState(xL, xR, oneL, oneR);
+        this.updateInstructions();
+    }
+
+    fillState(xL, xR, oneL, oneR) {
+        this.state.left.x = Array(Math.abs(xL)).fill(xL>0?1:-1);
+        this.state.right.x = Array(Math.abs(xR)).fill(xR>0?1:-1);
+        this.state.left.ones = Array(Math.abs(oneL)).fill(oneL>0?1:-1);
+        this.state.right.ones = Array(Math.abs(oneR)).fill(oneR>0?1:-1);
+
+        this.history = [];
+        this.historyIndex = -1;
+        this.saveState("New Problem"); 
+        this.render();
+    }
+
+    loadCustom() {
+        const raw = this.customInp.value;
+        if (!raw || !raw.includes('=')) {
+            this.feedback("Equation must contain '='", "error");
+            return;
+        }
+        
+        const sides = raw.split('=');
+        if (sides.length !== 2) {
+            this.feedback("Invalid format", "error");
+            return;
+        }
+
+        const parseSide = (str) => {
+            str = str.replace(/\s+/g, '').toLowerCase();
+            if (!str) return { x: 0, ones: 0 };
+            
+            if (str[0] !== '+' && str[0] !== '-') str = '+' + str;
+
+            const regex = /([+\-])(\d*)(x?)/g;
+            let match;
+            let totalX = 0;
+            let totalOnes = 0;
+
+            while ((match = regex.exec(str)) !== null) {
+                if (match[0] === '') continue; 
+                const sign = (match[1] === '-') ? -1 : 1;
+                const numStr = match[2];
+                const isX = (match[3] === 'x');
+                let val = 0;
+                if (isX) {
+                    if (numStr === '') val = 1;
+                    else val = parseInt(numStr, 10);
+                    totalX += (val * sign);
+                } else {
+                    if (numStr !== '') {
+                        val = parseInt(numStr, 10);
+                        totalOnes += (val * sign);
+                    }
+                }
+            }
+            return { x: totalX, ones: totalOnes };
+        };
+
+        const left = parseSide(sides[0]);
+        const right = parseSide(sides[1]);
+
+        if (Math.abs(left.x) > 10 || Math.abs(right.x) > 10 || Math.abs(left.ones) > 20 || Math.abs(right.ones) > 20) {
+            this.feedback("Numbers too big for sandbox!", "error");
+            return;
+        }
+
+        this.selected = null;
+        this.solutionPanel.classList.remove('visible');
+        this.xValue = 3; 
+
+        this.isCustomMode = true;
+        this.hasScored = false;
+        document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('instructionText').textContent = "Custom Mode: Play around with your equation.";
+        
+        this.fillState(left.x, right.x, left.ones, right.ones);
+        this.feedback("Custom Equation Loaded", "success");
+    }
+
+    updateInstructions() {
+        const t = document.getElementById('instructionText');
+        if(this.level === 1) t.textContent = "Sandbox: Remove items from both sides until x is alone.";
+        else if(this.level === 2) t.textContent = "Sandbox: Use division when you can't subtract anymore.";
+        else if(this.level === 3) t.textContent = "Sandbox: Match Positive/Negative pairs to make Zero.";
+        else t.textContent = "Sandbox: Includes Negatives, No Solutions, and Infinite Solutions.";
+    }
+
+    // --- ACTIONS ---
+
+    swapSides() {
+        if(this.hasScored) return;
+        [this.state.left, this.state.right] = [this.state.right, this.state.left];
+        this.selected = null;
+        const msg = "Swapped Sides";
+        this.saveState(msg);
+        this.render();
+        this.checkSolved(); 
+        this.feedback(msg, "success");
+    }
+
+    handleItemClick(side, type, index) {
+        if (this.hasScored) return;
+        if (!this.state[side][type][index]) return;
+        const val = this.state[side][type][index];
+
+        if (!this.selected) {
+            this.selected = { side, type, index, value: val };
+            this.render(); 
+            return;
+        }
+
+        if (this.selected.side === side && this.selected.type === type && this.selected.index === index) {
+            this.selected = null;
+            this.render();
+            return;
+        }
+
+        const sel = this.selected;
+        if (sel.type !== type) {
+            this.feedback("Must match same shapes!", "error");
+            this.selected = null;
+            this.render();
+            return;
+        }
+
+        let validMove = false;
+        let isZeroPair = false;
+
+        if (sel.side !== side && sel.value === val) validMove = true;
+        if (sel.side === side && sel.value !== val) { validMove = true; isZeroPair = true; }
+
+        if (validMove) {
+            let msg = "";
+            if (isZeroPair) msg = "Zero Pair Removed!";
+            else {
+                let itemName = "";
+                if (type === 'x') itemName = (val === 1) ? "x" : "-x";
+                else itemName = (val === 1) ? "1" : "-1";
+                msg = "Removed " + itemName + " from both sides";
+            }
+            this.executeRemove(sel, { side, type, index }, msg);
+            this.feedback(msg, "success");
+        } else {
+            this.feedback("Invalid Move", "error");
+            this.selected = null;
+            this.render();
+        }
+    }
+
+    executeRemove(item1, item2, msg) {
+        if (item1.side === item2.side && item1.type === item2.type) {
+            const first = Math.max(item1.index, item2.index);
+            const second = Math.min(item1.index, item2.index);
+            this.state[item1.side][item1.type].splice(first, 1);
+            this.state[item1.side][item1.type].splice(second, 1);
+        } else {
+            this.state[item1.side][item1.type].splice(item1.index, 1);
+            this.state[item2.side][item2.type].splice(item2.index, 1);
+        }
+        
+        this.selected = null;
+        this.saveState(msg);
+        this.render();
+        this.checkSolved();
+    }
+
+    addToBoth(type, val) {
+        if(this.hasScored) return;
+        this.state.left[type].push(val);
+        this.state.right[type].push(val);
+        
+        let itemName = "";
+        if (type === 'x') itemName = (val === 1) ? "x" : "-x";
+        else itemName = (val === 1) ? "1" : "-1";
+        const msg = "Added " + itemName + " to both sides";
+
+        this.saveState(msg);
+        this.render();
+        this.checkSolved(); 
+        this.feedback(msg, "success");
+    }
+
+    attemptDivision(divisor) {
+        if(this.hasScored) return;
+        const check = (arr) => {
+            let pos = arr.filter(n=>n===1).length;
+            let neg = arr.filter(n=>n===-1).length;
+            return (pos % divisor === 0) && (neg % divisor === 0);
+        };
+        const L = this.state.left;
+        const R = this.state.right;
+
+        if (check(L.x) && check(L.ones) && check(R.x) && check(R.ones)) {
+            const divideArr = (arr) => {
+                let pos = arr.filter(n=>n===1).length / divisor;
+                let neg = arr.filter(n=>n===-1).length / divisor;
+                let newArr = [];
+                for(let i=0; i<pos; i++) newArr.push(1);
+                for(let i=0; i<neg; i++) newArr.push(-1);
+                return newArr;
+            };
+
+            L.x = divideArr(L.x);
+            L.ones = divideArr(L.ones);
+            R.x = divideArr(R.x);
+            R.ones = divideArr(R.ones);
+            
+            const msg = "Divided both sides by " + divisor;
+            this.saveState(msg);
+            this.render();
+            this.checkSolved();
+            this.feedback(msg, "success");
+        } else {
+            this.feedback("Cannot divide evenly", "error");
+            document.querySelector('.game-area').classList.add('shaking');
+            setTimeout(()=>document.querySelector('.game-area').classList.remove('shaking'), 300);
+        }
+    }
+
+    checkSolved() {
+        // If already solved, don't re-run visual logic or re-score
+        if(this.hasScored) return;
+
+        const count = (s) => ({
+            pX: s.x.filter(x => x === 1).length,
+            nX: s.x.filter(x => x === -1).length,
+            p1: s.ones.filter(n => n === 1).length,
+            n1: s.ones.filter(n => n === -1).length
+        });
+
+        const L = count(this.state.left);
+        const R = count(this.state.right);
+        
+        const sumOnesL = L.p1 - L.n1;
+        const sumOnesR = R.p1 - R.n1;
+
+        let leftIsX = (L.pX === 1 && L.nX === 0 && L.p1 === 0 && L.n1 === 0);
+        let leftIsNum = (L.pX === 0 && L.nX === 0 && (L.p1 === 0 || L.n1 === 0));
+        
+        let rightIsX = (R.pX === 1 && R.nX === 0 && R.p1 === 0 && R.n1 === 0);
+        let rightIsNum = (R.pX === 0 && R.nX === 0 && (R.p1 === 0 || R.n1 === 0));
+
+        const totalXItems = L.pX + L.nX + R.pX + R.nX;
+
+        this.solutionPanel.classList.remove('visible', 'swap-hint', 'no-sol', 'inf-sol');
+        this.btnNext.style.display = 'none';
+
+        // 1. Special Cases
+        if (totalXItems === 0) {
+            this.btnNext.style.display = 'block';
+            this.solutionPanel.classList.add('visible');
+
+            if (sumOnesL === sumOnesR) {
+                this.solTitle.textContent = "Infinite Solutions";
+                this.finalAnsEl.textContent = "Equation is always true.";
+                this.solutionPanel.classList.add('inf-sol');
+            } else {
+                this.solTitle.textContent = "No Solution";
+                this.finalAnsEl.textContent = "Equation is never true.";
+                this.solutionPanel.classList.add('no-sol');
+            }
+            this.incrementScore();
+            return;
+        }
+
+        // 2. Normal Solving
+        if (leftIsX && rightIsNum) {
+            this.solTitle.textContent = "SOLVED!";
+            this.finalAnsEl.textContent = "x = " + sumOnesR;
+            this.btnNext.style.display = 'block';
+            this.solutionPanel.classList.add('visible');
+            this.incrementScore();
+        }
+        else if (rightIsX && leftIsNum) {
+            this.solTitle.textContent = "Great!";
+            this.finalAnsEl.textContent = "Now tidy up by swapping sides.";
+            this.solutionPanel.classList.add('visible', 'swap-hint');
+        }
+    }
+
+    feedback(msg, type) {
+        this.toastEl.textContent = msg;
+        this.toastEl.className = "toast show " + type;
+        const newEl = this.toastEl.cloneNode(true);
+        this.toastEl.parentNode.replaceChild(newEl, this.toastEl);
+        this.toastEl = newEl;
+        setTimeout(() => this.toastEl.classList.remove('show'), 3500);
+    }
+
+    // --- RENDER ---
+
+    render() {
+        const fmt = (s) => {
+            let pX = s.x.filter(n => n === 1).length;
+            let nX = s.x.filter(n => n === -1).length;
+            let p1 = s.ones.filter(n => n === 1).length;
+            let n1 = s.ones.filter(n => n === -1).length;
+
+            let terms = [];
+
+            if (pX > 0) terms.push(pX === 1 ? "x" : (pX + "x"));
+            if (nX > 0) terms.push(nX === 1 ? "- x" : ("- " + nX + "x"));
+            
+            if (p1 > 0) {
+                if (terms.length > 0) terms.push("+ " + p1);
+                else terms.push("" + p1);
+            }
+            if (n1 > 0) terms.push("- " + n1);
+
+            if (terms.length === 0) return "0";
+            return terms.join(" ");
+        };
+        
+        try {
+            this.eqDisplay.textContent = fmt(this.state.left) + " = " + fmt(this.state.right);
+        } catch(e) {
+            console.error(e);
+            this.eqDisplay.textContent = "Equation Error";
+        }
+
+        const draw = (side, data) => {
+            const con = this.containers[side];
+            con.innerHTML = '';
+            
+            data.x.forEach((val, i) => {
+                const el = document.createElement('div');
+                el.className = "item item-x " + (val===1?'pos':'neg');
+                el.textContent = val===1 ? 'x' : '-x';
+                if(this.selected && this.selected.side===side && this.selected.type==='x' && this.selected.index===i) {
+                    el.classList.add('selected');
+                }
+                el.onclick = () => this.handleItemClick(side, 'x', i);
+                con.appendChild(el);
+            });
+
+            data.ones.forEach((val, i) => {
+                const el = document.createElement('div');
+                el.className = "item item-1 " + (val===1?'pos':'neg');
+                el.textContent = val===1 ? '1' : '-1';
+                if(this.selected && this.selected.side===side && this.selected.type==='ones' && this.selected.index===i) {
+                    el.classList.add('selected');
+                }
+                el.onclick = () => this.handleItemClick(side, 'ones', i);
+                con.appendChild(el);
+            });
+        };
+
+        draw('left', this.state.left);
+        draw('right', this.state.right);
+
+        // --- TILTING LOGIC ---
+        const hasX = (this.state.left.x.length > 0 || this.state.right.x.length > 0);
+        let rotation = 0;
+
+        if (!hasX) {
+            const sum = (s) => s.ones.reduce((a,b)=>a+b, 0);
+            const valL = sum(this.state.left);
+            const valR = sum(this.state.right);
+            
+            if (valL > valR) rotation = -15; 
+            else if (valR > valL) rotation = 15; 
+        }
+
+        this.beamGroup.style.transform = `rotate(${rotation}deg)`;
+        this.hangerLeft.style.transform = `rotate(${-rotation}deg)`;
+        this.hangerRight.style.transform = `rotate(${-rotation}deg)`;
+    }
+}
+
+const game = new AlgebraGame();
+</script>
+</body>
+</html>
